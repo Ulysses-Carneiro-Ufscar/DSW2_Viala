@@ -10,10 +10,10 @@
 </head>
 <body class="bg-slate-100 text-slate-800 antialiased font-sans">
 
-  <div class="w-full min-h-screen mx-auto bg-white shadow-xl flex flex-col md:w-[720px] md:min-h-[720px] md:my-6 md:rounded-2xl md:overflow-hidden md:border md:border-slate-200 lg:w-[960px]">
+  <div class="w-full min-h-screen mx-auto bg-white shadow-xl flex flex-col md:w-[calc(100%-3rem)] md:min-h-[calc(100vh-3rem)] md:my-6 md:rounded-2xl md:border md:border-slate-200 lg:w-full lg:min-h-screen lg:my-0 lg:rounded-none lg:border-0 lg:shadow-none">
 
     <!-- Cabeçalho -->
-    <header class="sticky top-0 z-50 bg-white border-b border-slate-200">
+    <header class="sticky top-0 z-50 bg-white border-b border-slate-200 md:rounded-t-2xl lg:rounded-t-none">
       <div class="flex items-center justify-between py-3 px-4 md:px-7">
         <a href="index.html" class="brand-logo flex items-center gap-1.5 text-slate-900 font-extrabold text-xl tracking-tight" title="Ir para a busca">
           <span class="material-icons text-sky-700 text-2xl">location_on</span>
@@ -35,15 +35,23 @@
     </header>
 
     <!-- Tela: Passagens -->
-    <main id="screen-passagens" class="screen active flex-1 flex-col p-4 lg:p-8">
-      <div class="w-full">
-        <section class="text-center mb-6 md:mb-8">
-          <h1 class="text-2xl md:text-3xl font-extrabold text-slate-900 tracking-tight mb-1">Para onde vamos?</h1>
-          <p class="text-sm md:text-base text-slate-500">Compare horários e preços em todo o Brasil.</p>
-        </section>
+    <main id="screen-passagens" class="screen active flex-1 flex flex-col p-4 md:p-0">
+      <!-- Banner Hero (telas média e grande) + Título -->
+      <div class="relative w-full mb-6 md:mb-0">
+        <div class="hidden md:block relative w-full h-80 overflow-hidden">
+          <img src="assets/Salvador_Bahia.jpg" alt="Pelourinho em Salvador, Bahia" class="w-full h-full object-cover object-center" />
+          <div class="absolute inset-0 bg-gradient-to-t from-slate-900/40 via-transparent to-transparent"></div>
+        </div>
 
+        <section class="text-center md:absolute md:bottom-5 md:left-1/2 md:-translate-x-1/2 md:z-10 md:w-max md:max-w-[calc(100%-3rem)] md:bg-white/90 md:backdrop-blur-md md:border md:border-white/70 md:rounded-2xl md:px-8 md:py-4 md:shadow-lg">
+          <h1 class="text-2xl md:text-3xl font-extrabold text-slate-900 tracking-tight mb-1">Para onde vamos?</h1>
+          <p class="text-sm md:text-base text-slate-500 md:text-slate-600">Compare horários e preços em todo o Brasil.</p>
+        </section>
+      </div>
+
+      <div class="w-full md:p-6 lg:max-w-5xl lg:mx-auto lg:p-8">
         <!-- Formulário de Busca -->
-        <section class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm flex flex-col gap-3.5 lg:p-6" aria-label="Formulário de busca">
+        <section class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm flex flex-col gap-3.5 md:bg-transparent md:border-0 md:rounded-none md:shadow-none md:p-0 lg:bg-white lg:border lg:border-slate-200 lg:rounded-2xl lg:shadow-sm lg:p-6" aria-label="Formulário de busca">
           <div id="row-locations" class="relative z-30 flex flex-col items-stretch gap-2.5 md:flex-row md:items-center md:gap-2 lg:gap-4">
             <div id="origin-container" class="relative flex-1">
               <div id="box-origin" class="bg-slate-50 border border-slate-200 rounded-xl p-3 flex items-center justify-between hover:border-sky-700 hover:bg-white focus-within:border-sky-700 focus-within:bg-white transition-all cursor-pointer">
