@@ -1,0 +1,54 @@
+### Healthcheck
+GET http://localhost:5000/health
+
+### Listar cidades e modalidades
+GET http://localhost:5000/trips/cities
+
+### Buscar viagens São Paulo -> Rio de Janeiro
+GET http://localhost:5000/trips?origin=S%C3%A3o%20Paulo%20(Terminal%20Tiet%C3%AA)&destination=Rio%20de%20Janeiro%20(Rodovi%C3%A1ria%20Novo%20Rio)
+
+### Cadastrar usuário
+POST http://localhost:5000/users
+Content-Type: application/json
+
+{
+  "nome": "Ulysses Santos",
+  "cpf": "123.456.789-00",
+  "email": "ulysses@viala.com",
+  "senha": "123456"
+}
+
+### Consultar usuário por e-mail
+GET http://localhost:5000/users?email=ulysses@viala.com
+
+### Fazer login
+POST http://localhost:5000/users/login
+Content-Type: application/json
+
+{
+  "email": "ulysses@viala.com",
+  "senha": "123456"
+}
+
+### Listar reservas de um usuário (substituir <USER_ID>)
+GET http://localhost:5000/reservations?userId=<USER_ID>
+
+### Criar nova reserva (substituir <USER_ID>)
+POST http://localhost:5000/reservations
+Content-Type: application/json
+
+{
+  "userId": "<USER_ID>",
+  "tripId": "Rio de Janeiro|São Paulo-multi",
+  "dateISO": "2026-12-03",
+  "icon": "alt_route",
+  "titulo": "Carona até Aparecida + Ônibus até Rio de Janeiro · Carona + Ônibus",
+  "assento": "08",
+  "origem": "São Paulo",
+  "destino": "Rio de Janeiro",
+  "dataHora": "3 de dez · 08:30",
+  "preco": "R$ 78,50"
+}
+
+### Cancelar reserva (substituir <ID>)
+DELETE http://localhost:5000/reservations/<ID>

@@ -1,0 +1,16 @@
+{
+  "name": "viala-backend",
+  "version": "1.0.0",
+  "description": "Back-end REST em Node.js + Express com persistência em arquivo JSON para o projeto Vialá (DSW2 - UFSCar)",
+  "main": "src/js/main.js",
+  "type": "module",
+  "scripts": {
+    "start": "node ./src/js/main.js",
+    "dev": "node --watch ./src/js/main.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "uuid": "^11.1.0"
+  }
+}

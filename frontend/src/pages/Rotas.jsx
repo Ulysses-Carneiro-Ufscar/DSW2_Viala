@@ -6,38 +6,41 @@ import {
   formatDisplayDate,
   formatPassengersSummary,
   formatPriceBRL,
+  formatShortDate,
   nomeCidadeCurto,
 } from '../context/VialaContext';
-import { MODALIDADES } from '../data/mockData';
 import { TripCard } from '../components/TripCard';
 import { MultimodalMap } from '../components/MultimodalMap';
 import { SeatModal } from '../components/SeatModal';
+import { MessageBanner } from '../components/MessageBanner';
+import { ApiError, criarReserva } from '../services/api';
 
 export default function Rotas() {
-  const { busca, viagens, viagemSelecionada, assentoSelecionado, usuario } =
-    useContext(VialaContext);
+  const {
+    busca,
+    modalidades,
+    viagens,
+    viagemSelecionada,
+    carregandoViagens,
+    usuario,
+  } = useContext(VialaContext);
   const dispatch = useContext(VialaDispatchContext);
   const navigate = useNavigate();
 
   const [visao, setVisao] = useState('lista');
   const [filtroModal, setFiltroModal] = useState('Todos');
-  const [ordenacao, setOrdenacao] = useState('cedo');
   const [modalAssentoAberto, setModalAssentoAberto] = useState(false);
+  const [confirmando, setConfirmando] = useState(false);
+  const [erroReserva, setErroReserva] = useState('');
 
-  const viagensFiltradas = (
+  const viagensFiltradas =
     filtroModal === 'Todos'
       ? viagens
-      : viagens.filter((v) => v.modal === filtroModal)
-  )
-    .slice()
-    .sort((a, b) => {
-      if (ordenacao === 'preco') return a.precoNum - b.precoNum;
-      if (ordenacao === 'duracao') return a.duracaoMin - b.duracaoMin;
-      return a.partida.localeCompare(b.partida);
-    });
+      : viagens.filter((v) => v.modal === filtroModal);
 
-  const origemCurta = nomeCidadeCurto(busca.origin) || 'São Paulo';
-  const destinoCurto = nomeCidadeCurto(busca.destination) || 'Rio de Janeiro';
+  const origemCurta = nomeCidadeCurto(busca.origin);
+  const destinoCurto = nomeCidadeCurto(busca.destination);
+  const rotaIncompleta = !origemCurta || !destinoCurto;
   const pagantes = Math.max(1, busca.adults + busca.children);
   const totalPagar = (viagemSelecionada?.precoNum || 0) * pagantes;
 
@@ -47,16 +50,45 @@ export default function Rotas() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  function handleConfirmarAssento(novoAssento) {
-    dispatch({ type: 'selecionarAssento', assento: novoAssento });
-    setModalAssentoAberto(false);
-  }
+  async function handleConfirmarViagem() {
+    setErroReserva('');
 
-  function handleIrParaPagamento() {
     if (!usuario) {
-      navigate('/login', { state: { from: '/pagamento' } });
-    } else {
-      navigate('/pagamento');
+      navigate('/login', {
+        state: { from: '/minhas-viagens', confirmarReserva: true },
+      });
+      return;
+    }
+
+    if (!viagemSelecionada) return;
+
+    setConfirmando(true);
+    try {
+      const novaReserva = await criarReserva({
+        userId: usuario.id,
+        tripId: viagemSelecionada.id,
+        dateISO: busca.dateISO,
+        icon: viagemSelecionada.icon,
+        titulo: `${viagemSelecionada.subtitulo} · ${viagemSelecionada.titulo}`,
+        assento: viagemSelecionada.possuiAssento ? '08' : '-',
+        origem: origemCurta,
+        destino: destinoCurto,
+        dataHora: `${formatShortDate(busca.dateISO)} · ${viagemSelecionada.partida}`,
+        preco: formatPriceBRL(totalPagar),
+      });
+
+      dispatch({ type: 'adicionarReserva', reserva: novaReserva });
+      navigate('/minhas-viagens', {
+        state: { mensagemSucesso: 'Passagem confirmada com sucesso! Confira seu bilhete abaixo.' },
+      });
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setErroReserva(err.message);
+      } else {
+        console.log('Error: ' + err);
+      }
+    } finally {
+      setConfirmando(false);
     }
   }
 
@@ -66,7 +98,7 @@ export default function Rotas() {
         {/* Resumo da Rota Pesquisada */}
         <header className="mb-5 w-full lg:max-w-5xl lg:mx-auto">
           <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
-            {origemCurta} ➔ {destinoCurto}
+            {rotaIncompleta ? 'Selecione sua rota' : `${origemCurta} ➔ ${destinoCurto}`}
           </h1>
           <div className="flex items-center justify-between gap-2">
             <p className="text-sm text-slate-500">
@@ -110,7 +142,7 @@ export default function Rotas() {
           <div className="flex flex-col flex-1 w-full lg:max-w-5xl lg:mx-auto">
             {/* Filtros de Modalidade */}
             <section className="flex flex-wrap gap-2 py-1.5 md:flex-nowrap" aria-label="Filtro por transporte">
-              {MODALIDADES.map((modal) => {
+              {modalidades.map((modal) => {
                 const ativo = filtroModal === modal;
                 return (
                   <button
@@ -134,39 +166,22 @@ export default function Rotas() {
                 {viagensFiltradas.length}{' '}
                 {viagensFiltradas.length === 1 ? 'opção disponível' : 'opções disponíveis'}
               </span>
-              <label className="flex items-center gap-1.5 font-semibold text-slate-800">
-                <span className="sr-only">Ordenar por</span>
-                <select
-                  value={ordenacao}
-                  onChange={(e) => setOrdenacao(e.target.value)}
-                  className="bg-transparent font-semibold text-slate-800 outline-none cursor-pointer pr-1"
-                >
-                  <option value="cedo">Mais cedo</option>
-                  <option value="preco">Menor preço</option>
-                  <option value="duracao">Menor duração</option>
-                </select>
-              </label>
             </div>
 
             <div className="pb-2 flex flex-col gap-3">
-              {viagensFiltradas.length === 0 ? (
-                <div className="bg-slate-50 border border-slate-200 rounded-2xl p-8 text-center flex flex-col items-center gap-2">
-                  <span className="material-icons text-3xl text-slate-400">route</span>
-                  <p className="text-sm font-semibold text-slate-700">
-                    {origemCurta.toLowerCase() === destinoCurto.toLowerCase()
-                      ? 'Selecione cidades diferentes de origem e destino para ver as rotas.'
-                      : `Nenhuma opção de ${filtroModal} disponível para ${origemCurta} ➔ ${destinoCurto}.`}
-                  </p>
-                  {filtroModal !== 'Todos' && (
-                    <button
-                      type="button"
-                      onClick={() => setFiltroModal('Todos')}
-                      className="text-xs font-bold text-sky-700 hover:text-sky-800 cursor-pointer mt-1"
-                    >
-                      Ver todas as modalidades
-                    </button>
-                  )}
-                </div>
+              {carregandoViagens ? (
+                <p className="text-sm text-slate-500">Carregando...</p>
+              ) : viagensFiltradas.length === 0 ? (
+                <MessageBanner
+                  tipo="info"
+                  mensagem={
+                    rotaIncompleta
+                      ? 'Informe origem e destino na tela de Passagens para ver as rotas.'
+                      : origemCurta.toLowerCase() === destinoCurto.toLowerCase()
+                        ? 'Selecione cidades diferentes de origem e destino para ver as rotas.'
+                        : `Nenhuma opção de ${filtroModal} disponível para ${origemCurta} ➔ ${destinoCurto}.`
+                  }
+                />
               ) : (
                 viagensFiltradas.map((viagem) => (
                   <TripCard
@@ -331,7 +346,7 @@ export default function Rotas() {
                                 <span className="material-icons text-base text-orange-600">
                                   airline_seat_recline_normal
                                 </span>
-                                <span>Assento: {assentoSelecionado}</span>
+                                <span>Assento: 08</span>
                               </span>
                               <button
                                 type="button"
@@ -356,6 +371,7 @@ export default function Rotas() {
 
                 {/* Confirmação e Pagamento */}
                 <section className="bg-white border border-slate-200 rounded-2xl p-4 shadow-md flex flex-col items-stretch gap-4 md:flex-row md:items-center md:justify-between md:p-6 lg:flex-col lg:items-stretch lg:p-5">
+                  <MessageBanner tipo="erro" mensagem={erroReserva} />
                   <div className="flex flex-col">
                     <h4 className="text-lg font-bold text-slate-900">
                       {origemCurta} ➔ {destinoCurto}
@@ -377,10 +393,11 @@ export default function Rotas() {
                     </div>
                     <button
                       type="button"
-                      onClick={handleIrParaPagamento}
-                      className="flex-1 md:flex-initial bg-orange-600 hover:bg-orange-700 text-white text-sm font-bold py-3 px-4 md:px-6 rounded-xl transition-colors shadow-md text-center cursor-pointer"
+                      disabled={confirmando}
+                      onClick={handleConfirmarViagem}
+                      className="flex-1 md:flex-initial bg-orange-600 hover:bg-orange-700 disabled:bg-orange-400 text-white text-sm font-bold py-3 px-4 md:px-6 rounded-xl transition-colors shadow-md text-center cursor-pointer"
                     >
-                      Confirmar e ir para pagamento
+                      {confirmando ? 'Confirmando...' : 'Confirmar e ir para pagamento'}
                     </button>
                   </div>
                 </section>
@@ -389,12 +406,18 @@ export default function Rotas() {
           </div>
         )}
 
+        {visao === 'mapa' && !viagemSelecionada && (
+          <div className="w-full lg:max-w-5xl lg:mx-auto pt-2">
+            {carregandoViagens ? (
+              <p className="text-sm text-slate-500">Carregando...</p>
+            ) : (
+              <MessageBanner tipo="info" mensagem="Nenhuma rota selecionada para exibição no mapa." />
+            )}
+          </div>
+        )}
+
         {modalAssentoAberto && (
-          <SeatModal
-            assentoAtual={assentoSelecionado}
-            onConfirmar={handleConfirmarAssento}
-            onClose={() => setModalAssentoAberto(false)}
-          />
+          <SeatModal onClose={() => setModalAssentoAberto(false)} />
         )}
       </div>
     </main>

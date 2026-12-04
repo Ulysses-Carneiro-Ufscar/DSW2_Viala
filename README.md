@@ -1,6 +1,6 @@
 # Vialá - DSW2 (UFSCar)
 
-Aplicação web para busca, visualização e reserva de passagens e rotas multimodais, desenvolvida para a disciplina de Desenvolvimento de Software para Web 2 (DC/UFSCar).
+Aplicação web full-stack para busca, visualização em mapa e reserva de passagens e rotas multimodais, desenvolvida para a disciplina de Desenvolvimento de Software para Web 2 (DC/UFSCar).
 
 ---
 
@@ -21,85 +21,96 @@ Aplicação web para busca, visualização e reserva de passagens e rotas multim
 ## Fluxo da Aplicação
 
 ```
-[1. Passagens (index.html)]
+[1. Passagens (/)]
    │
-   ▼
-[2. Rotas: Lista de passagens (rotas.html)]
+   ▼ (Buscar passagens)
+[2. Rotas: Lista de passagens (/rotas)]
    │
-   ▼ (Selecionar)*
-[3. Rotas: Ver Rotas no mapa (rotas.html)]
+   ▼ (Selecionar)
+[3. Rotas: Ver rotas no mapa (/rotas)]
    │
-   ▼ (Confirmar e ir para pagamento)
-[4. Login]* ──► [5. Pagamento]* ──► [6. Minhas viagens (minhas-viagens.html)]
+   ├── (Deslogado) ──► [4. Login / Cadastro (/login)] ──┐
+   │                                                    ▼
+   └── (Logado) ───────────────────────────────► [5. Minhas viagens (/minhas-viagens)]
 ```
 
-*\*Nota: A transição automática direta via clique em "Selecionar" para a visualização do mapa, assim como as telas de Login e Pagamento, são planejadas para as próximas fases do projeto.*
+### Funcionalidades Implementadas (Etapa 2)
 
-### Telas Implementadas
-
-1. **Passagens (`index.html`)**
-   - Configuração das características da viagem: Origem, Destino, Data e Passageiros.
-   - Encaminha o fluxo diretamente para a tela de Rotas.
-
-2. **Rotas (`rotas.html`)**
-   - **Lista de passagens**: Filtros por modalidade (Todos, Ônibus, Avião, Caronas, Multimodal) e cartões informativos com horários, viações e tarifas.
-   - **Ver Rotas no mapa**: Descritivo completo do itinerário multimodal. Renderiza o traçado rodoviário real (Leaflet + OpenStreetMap e rotas dinâmicas OSRM) em dois trechos:
-     - Trecho 1: Carona compartilhada (São Paulo ➔ Aparecida).
-     - Trecho 2: Ônibus executivo (Aparecida ➔ Rio de Janeiro) com visualização e escolha de assentos.
-
-3. **Minhas viagens (`minhas-viagens.html`)**
-   - Histórico e registro de bilhetes confirmados pelo usuário.
+- **Passagens (`/`):** busca de origem e destino com autocomplete, inversão de cidades, seleção de data e passageiros, com validação antes de navegar.
+- **Rotas (`/rotas`):**
+  - **Lista de passagens:** filtro por modalidade (`Todos`, `Ônibus`, `Avião`, `Caronas`, `Multimodal`) com dados vindos da API REST.
+  - **Ver rotas no mapa:** mapa interativo com **Leaflet + OpenStreetMap** e traçado rodoviário real via API **OSRM**, visualização do mapa de poltronas e confirmação da viagem.
+- **Login / Cadastro (`/login`):** autenticação e criação de conta integradas ao back-end.
+- **Minhas viagens (`/minhas-viagens`):** disponível apenas para usuários autenticados; lista e permite cancelar reservas salvas no back-end.
+- **Persistência no navegador (`localStorage`):** mantém sessão do usuário logado e última busca realizada.
 
 ---
 
-## Arquitetura de Arquivos
+## Arquitetura do Projeto
 
 ```
 DSW2_Viala/
-├── index.html                  # Tela 1: Passagens
-├── rotas.html                  # Tela 2: Rotas (Lista e Mapa)
-├── minhas-viagens.html         # Tela 3: Minhas viagens
-├── tailwindInput.css           # Entrada com regras e diretivas do Tailwind
-├── tailwindOutput.css          # Folha de estilo compilada via CLI
-├── package.json                # Scripts e dependências de compilação
-├── package-lock.json           # Travamento de dependências
-├── .gitignore                  # Arquivos ignorados pelo Git
-├── README.md                   # Documentação técnica da aplicação
-├── assets/
-│   └── Mapa_de_poltronas.png   # Mapa visual de poltronas do ônibus
-└── js/
-    ├── app.js                  # Lógica de seleção e filtros da busca
-    └── mockData.js             # Base de dados simulada para as viagens
+├── backend/                              # API REST em Node.js + Express (porta 5000)
+│   ├── package.json
+│   ├── src/
+│   │   ├── data/
+│   │   │   └── database.json             # Persistência em JSON (com cache em memória)
+│   │   └── js/
+│   │       ├── main.js                   # Servidor Express + CORS + rotas
+│   │       ├── persistence/              # Acesso aos dados (database, users, trips, reservations)
+│   │       ├── routes/                   # Endpoints REST (/users, /trips, /reservations)
+│   │       └── utils/utils.js            # CustomError e tratamento de erros HTTP
+│   └── tests/endpoints.http              # Requisições de teste (REST Client)
+├── frontend/                             # SPA em React 19 + Vite + React Router 7 + Tailwind CSS v4
+│   ├── index.html
+│   ├── package.json
+│   ├── vite.config.js
+│   ├── public/assets/                    # Imagens estáticas (Salvador_Bahia.jpg, Mapa_de_poltronas.png)
+│   └── src/
+│       ├── App.jsx                       # Definição de rotas
+│       ├── main.jsx                      # Ponto de entrada + VialaProvider
+│       ├── index.css                     # Diretiva do Tailwind CSS v4
+│       ├── context/VialaContext.jsx      # Estado global (Context + useReducer + localStorage)
+│       ├── services/api.js               # Cliente fetch para comunicação com o back-end
+│       ├── components/                   # Header, MessageBanner, MultimodalMap, SeatModal, TicketCard, TripCard
+│       └── pages/                        # Layout, Passagens, Rotas, Login, MinhasViagens
+└── README.md
 ```
 
 ---
 
 ## Execução Local
 
-### 1. Visualização
-Abra o arquivo `index.html` diretamente no navegador ou utilize um servidor estático:
+Abra **dois terminais** (um para o back-end e outro para o front-end):
+
+### 1. Back-end (porta `5000`)
 
 ```bash
-# Com Python 3
-python3 -m http.server 3000
-
-# Ou com BrowserSync
-npx browser-sync start --server . --port 3000 --files "**/*"
-```
-
-Acesse em: `http://localhost:3000`
-
-### 2. Compilação do Tailwind CSS
-
-Para recompilar o arquivo `tailwindOutput.css`:
-
-```bash
+cd backend
 npm install
-npm run tailwind-build
+npm start
 ```
 
-Para compilação contínua em modo observador:
+> Para recarga automática durante o desenvolvimento, use `npm run dev`.
+
+### 2. Front-end (Vite + Tailwind CSS v4)
 
 ```bash
-npm run tailwind-watch
+cd frontend
+npm install
+npm run dev
 ```
+
+Acesse no navegador o endereço exibido pelo Vite (por padrão `http://localhost:5173`).
+
+### Endpoints da API
+
+- `GET /health` — verificação de status do servidor
+- `GET /trips/cities` — lista de cidades e modalidades
+- `GET /trips?origin=...&destination=...` — busca de opções de viagem
+- `POST /users` — cadastro de usuário
+- `POST /users/login` — autenticação de usuário
+- `GET /users?email=...` — consulta de usuário por e-mail
+- `GET /reservations?userId=...` — listagem de reservas do usuário
+- `POST /reservations` — criação de reserva
+- `DELETE /reservations/:id` — cancelamento de reserva

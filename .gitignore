@@ -31,3 +31,6 @@ dist/
 coverage/
 .temp/
 .cache/
+
+# Local JSON database state
+backend/src/data/database.json
