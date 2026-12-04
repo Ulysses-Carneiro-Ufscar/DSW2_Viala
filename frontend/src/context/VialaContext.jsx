@@ -1,8 +1,35 @@
-import { createContext, useReducer } from 'react';
-import { obterViagensPorRota, RESERVAS_INICIAIS } from '../data/mockData';
+import { createContext, useEffect, useReducer } from 'react';
+import { buscarViagens, listarCidades, listarReservas } from '../services/api';
 
 export const VialaContext = createContext(null);
 export const VialaDispatchContext = createContext(null);
+
+const MODALIDADES_PADRAO = ['Todos', 'Ônibus', 'Avião', 'Caronas', 'Multimodal'];
+const STORAGE_KEYS = {
+  usuario: 'viala:usuario',
+  busca: 'viala:busca',
+};
+
+function lerStorage(chave, fallback) {
+  try {
+    const raw = window.localStorage.getItem(chave);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function salvarStorage(chave, valor) {
+  try {
+    if (valor === null || valor === undefined) {
+      window.localStorage.removeItem(chave);
+    } else {
+      window.localStorage.setItem(chave, JSON.stringify(valor));
+    }
+  } catch {
+    // Ignora falhas de quota/privacidade no localStorage
+  }
+}
 
 function getTodayISO() {
   const today = new Date();
@@ -13,7 +40,7 @@ function getTodayISO() {
 }
 
 export function formatDisplayDate(isoDate) {
-  if (!isoDate) return 'Hoje';
+  if (!isoDate) return 'Selecione uma data';
   const [year, month, day] = isoDate.split('-').map(Number);
   const d = new Date(year, month - 1, day, 12, 0, 0);
   const months = [
@@ -25,7 +52,7 @@ export function formatDisplayDate(isoDate) {
 }
 
 export function formatShortDate(isoDate) {
-  if (!isoDate) return 'Hoje';
+  if (!isoDate) return '';
   const [year, month, day] = isoDate.split('-').map(Number);
   const d = new Date(year, month - 1, day, 12, 0, 0);
   const months = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -57,7 +84,11 @@ export function nomeCidadeCurto(texto) {
   return (texto || '').split('(')[0].trim() || texto;
 }
 
-function escolherViagemPadrao(viagens) {
+function escolherViagemPadrao(viagens, viagemAtualId) {
+  if (viagemAtualId) {
+    const mantida = viagens.find((v) => v.id === viagemAtualId && v.disponivel);
+    if (mantida) return mantida;
+  }
   return (
     viagens.find((v) => v.modal === 'Multimodal' && v.disponivel) ||
     viagens.find((v) => v.disponivel) ||
@@ -65,7 +96,7 @@ function escolherViagemPadrao(viagens) {
   );
 }
 
-const buscaInicial = {
+const buscaPadrao = {
   origin: 'São Paulo (Terminal Tietê)',
   destination: 'Rio de Janeiro (Rodoviária Novo Rio)',
   dateISO: getTodayISO(),
@@ -75,74 +106,80 @@ const buscaInicial = {
   pets: 0,
 };
 
-const viagensIniciais = obterViagensPorRota(buscaInicial.origin, buscaInicial.destination);
-const viagemInicial = escolherViagemPadrao(viagensIniciais);
+function criarEstadoInicial() {
+  const buscaSalva = lerStorage(STORAGE_KEYS.busca, null);
+  const usuarioSalvo = lerStorage(STORAGE_KEYS.usuario, null);
 
-const initialState = {
-  busca: buscaInicial,
-  viagens: viagensIniciais,
-  viagemSelecionada: viagemInicial,
-  assentoSelecionado: viagemInicial?.possuiAssento ? viagemInicial.assentoPadrao || '14' : '-',
-  usuario: null,
-  usuariosCadastrados: [],
-  reservas: RESERVAS_INICIAIS,
-};
+  const busca =
+    buscaSalva && typeof buscaSalva === 'object'
+      ? {
+          ...buscaPadrao,
+          ...buscaSalva,
+          dateISO: buscaSalva.dateISO || getTodayISO(),
+        }
+      : buscaPadrao;
+
+  const usuario =
+    usuarioSalvo && typeof usuarioSalvo === 'object' && usuarioSalvo.id
+      ? usuarioSalvo
+      : null;
+
+  return {
+    busca,
+    cidades: [],
+    modalidades: MODALIDADES_PADRAO,
+    viagens: [],
+    viagemSelecionada: null,
+    carregandoViagens: true,
+    usuario,
+    reservas: [],
+    carregandoReservas: true,
+  };
+}
 
 function vialaReducer(state, action) {
   switch (action.type) {
-    case 'atualizarBusca': {
-      const novaBusca = { ...state.busca, ...action.dados };
-      const mudouRota =
-        novaBusca.origin !== state.busca.origin ||
-        novaBusca.destination !== state.busca.destination;
-
-      if (!mudouRota) {
-        return { ...state, busca: novaBusca };
-      }
-
-      const novasViagens = obterViagensPorRota(novaBusca.origin, novaBusca.destination);
-      const novaSelecionada = escolherViagemPadrao(novasViagens);
-
+    case 'definirCidades': {
       return {
         ...state,
-        busca: novaBusca,
-        viagens: novasViagens,
-        viagemSelecionada: novaSelecionada,
-        assentoSelecionado: novaSelecionada?.possuiAssento
-          ? novaSelecionada.assentoPadrao || '14'
-          : '-',
+        cidades: action.cidades || [],
+        modalidades: action.modalidades?.length ? action.modalidades : state.modalidades,
       };
     }
-    case 'inverterCidades': {
-      const novaBusca = {
-        ...state.busca,
-        origin: state.busca.destination,
-        destination: state.busca.origin,
+    case 'atualizarBusca': {
+      return {
+        ...state,
+        busca: { ...state.busca, ...action.dados },
       };
-      const novasViagens = obterViagensPorRota(novaBusca.origin, novaBusca.destination);
-      const novaSelecionada = escolherViagemPadrao(novasViagens);
+    }
+    case 'iniciarCarregamentoViagens': {
+      return {
+        ...state,
+        carregandoViagens: true,
+      };
+    }
+    case 'definirViagens': {
+      const novaSelecionada = escolherViagemPadrao(action.viagens, state.viagemSelecionada?.id);
 
       return {
         ...state,
-        busca: novaBusca,
-        viagens: novasViagens,
+        viagens: action.viagens,
         viagemSelecionada: novaSelecionada,
-        assentoSelecionado: novaSelecionada?.possuiAssento
-          ? novaSelecionada.assentoPadrao || '14'
-          : '-',
+        carregandoViagens: false,
+      };
+    }
+    case 'finalizarCarregamentoViagensComFalha': {
+      return {
+        ...state,
+        viagens: [],
+        viagemSelecionada: null,
+        carregandoViagens: false,
       };
     }
     case 'selecionarViagem': {
       return {
         ...state,
         viagemSelecionada: action.viagem,
-        assentoSelecionado: action.viagem.possuiAssento ? action.viagem.assentoPadrao || '14' : '-',
-      };
-    }
-    case 'selecionarAssento': {
-      return {
-        ...state,
-        assentoSelecionado: action.assento,
       };
     }
     case 'fazerLogin': {
@@ -151,21 +188,30 @@ function vialaReducer(state, action) {
         usuario: action.usuario,
       };
     }
-    case 'cadastrarUsuario': {
-      return {
-        ...state,
-        usuariosCadastrados: [...state.usuariosCadastrados, action.usuario],
-        usuario: {
-          nome: action.usuario.nome,
-          cpf: action.usuario.cpf,
-          email: action.usuario.email,
-        },
-      };
-    }
     case 'fazerLogout': {
       return {
         ...state,
         usuario: null,
+      };
+    }
+    case 'iniciarCarregamentoReservas': {
+      return {
+        ...state,
+        carregandoReservas: true,
+      };
+    }
+    case 'definirReservas': {
+      return {
+        ...state,
+        reservas: action.reservas,
+        carregandoReservas: false,
+      };
+    }
+    case 'finalizarCarregamentoReservasComFalha': {
+      return {
+        ...state,
+        reservas: [],
+        carregandoReservas: false,
       };
     }
     case 'adicionarReserva': {
@@ -187,7 +233,94 @@ function vialaReducer(state, action) {
 }
 
 export function VialaProvider({ children }) {
-  const [state, dispatch] = useReducer(vialaReducer, initialState);
+  const [state, dispatch] = useReducer(vialaReducer, undefined, criarEstadoInicial);
+
+  useEffect(() => {
+    salvarStorage(STORAGE_KEYS.busca, state.busca);
+  }, [state.busca]);
+
+  useEffect(() => {
+    salvarStorage(STORAGE_KEYS.usuario, state.usuario);
+  }, [state.usuario]);
+
+  useEffect(() => {
+    let ativo = true;
+    async function carregarCidades() {
+      try {
+        const dados = await listarCidades();
+        if (ativo) {
+          dispatch({
+            type: 'definirCidades',
+            cidades: dados.cidades,
+            modalidades: dados.modalidades,
+          });
+        }
+      } catch (err) {
+        console.log('Error: ' + err);
+      }
+    }
+    carregarCidades();
+    return () => {
+      ativo = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let ativo = true;
+    async function carregarViagens() {
+      if (!state.busca.origin.trim() || !state.busca.destination.trim()) {
+        dispatch({ type: 'definirViagens', viagens: [] });
+        return;
+      }
+
+      dispatch({ type: 'iniciarCarregamentoViagens' });
+      try {
+        const viagens = await buscarViagens({
+          origin: state.busca.origin,
+          destination: state.busca.destination,
+        });
+        if (ativo) {
+          dispatch({ type: 'definirViagens', viagens });
+        }
+      } catch (err) {
+        console.log('Error: ' + err);
+        if (ativo) {
+          dispatch({ type: 'finalizarCarregamentoViagensComFalha' });
+        }
+      }
+    }
+    carregarViagens();
+    return () => {
+      ativo = false;
+    };
+  }, [state.busca.origin, state.busca.destination]);
+
+  useEffect(() => {
+    let ativo = true;
+    async function carregarReservas() {
+      if (!state.usuario?.id) {
+        dispatch({ type: 'definirReservas', reservas: [] });
+        return;
+      }
+
+      dispatch({ type: 'iniciarCarregamentoReservas' });
+      try {
+        const reservas = await listarReservas(state.usuario.id);
+        if (ativo) {
+          dispatch({ type: 'definirReservas', reservas });
+        }
+      } catch (err) {
+        console.log('Error: ' + err);
+        if (ativo) {
+          dispatch({ type: 'finalizarCarregamentoReservasComFalha' });
+        }
+      }
+    }
+    carregarReservas();
+    return () => {
+      ativo = false;
+    };
+  }, [state.usuario?.id]);
 
   return (
     <VialaContext.Provider value={state}>

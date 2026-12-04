@@ -1,15 +1,23 @@
 import { useContext, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
-import { VialaContext, VialaDispatchContext } from '../context/VialaContext';
+import {
+  VialaContext,
+  VialaDispatchContext,
+  formatPriceBRL,
+  formatShortDate,
+  nomeCidadeCurto,
+} from '../context/VialaContext';
 import { MessageBanner } from '../components/MessageBanner';
+import { ApiError, autenticarUsuario, cadastrarUsuario, criarReserva } from '../services/api';
 
 export default function Login() {
-  const { usuariosCadastrados } = useContext(VialaContext);
+  const { busca, viagemSelecionada } = useContext(VialaContext);
   const dispatch = useContext(VialaDispatchContext);
   const navigate = useNavigate();
   const location = useLocation();
 
   const destinoAposLogin = location.state?.from || '/';
+  const confirmarReserva = Boolean(location.state?.confirmarReserva);
 
   const [modo, setModo] = useState('entrar');
   const [nome, setNome] = useState('');
@@ -17,54 +25,69 @@ export default function Login() {
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
   const [erro, setErro] = useState('');
+  const [enviando, setEnviando] = useState(false);
 
   function trocarModo(novoModo) {
     setModo(novoModo);
     setErro('');
   }
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
     setErro('');
+    setEnviando(true);
 
-    const emailLimpo = email.trim().toLowerCase();
+    try {
+      const emailLimpo = email.trim().toLowerCase();
 
-    if (modo === 'cadastrar') {
-      dispatch({
-        type: 'cadastrarUsuario',
-        usuario: {
-          nome: nome.trim() || 'Viajante',
-          cpf: cpf.trim(),
-          email: emailLimpo,
-          senha,
-        },
-      });
+      const usuarioLogado =
+        modo === 'cadastrar'
+          ? await cadastrarUsuario({
+              nome: nome.trim(),
+              cpf: cpf.trim(),
+              email: emailLimpo,
+              senha,
+            })
+          : await autenticarUsuario({
+              email: emailLimpo,
+              senha,
+            });
 
+      if (confirmarReserva && viagemSelecionada) {
+        const pagantes = Math.max(1, busca.adults + busca.children);
+        const total = viagemSelecionada.precoNum * pagantes;
+
+        await criarReserva({
+          userId: usuarioLogado.id,
+          tripId: viagemSelecionada.id,
+          dateISO: busca.dateISO,
+          icon: viagemSelecionada.icon,
+          titulo: `${viagemSelecionada.subtitulo} · ${viagemSelecionada.titulo}`,
+          assento: viagemSelecionada.possuiAssento ? '08' : '-',
+          origem: nomeCidadeCurto(busca.origin),
+          destino: nomeCidadeCurto(busca.destination),
+          dataHora: `${formatShortDate(busca.dateISO)} · ${viagemSelecionada.partida}`,
+          preco: formatPriceBRL(total),
+        });
+
+        dispatch({ type: 'fazerLogin', usuario: usuarioLogado });
+        navigate('/minhas-viagens', {
+          state: { mensagemSucesso: 'Passagem confirmada com sucesso! Confira seu bilhete abaixo.' },
+        });
+        return;
+      }
+
+      dispatch({ type: 'fazerLogin', usuario: usuarioLogado });
       navigate(destinoAposLogin);
-      return;
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setErro(err.message);
+      } else {
+        console.log('Error: ' + err);
+      }
+    } finally {
+      setEnviando(false);
     }
-
-    const conta = usuariosCadastrados.find((u) => u.email === emailLimpo);
-    if (!conta) {
-      setErro('Conta não encontrada. Cadastre-se primeiro para continuar.');
-      return;
-    }
-
-    if (conta.senha !== senha) {
-      setErro('E-mail ou senha incorretos.');
-      return;
-    }
-
-    dispatch({
-      type: 'fazerLogin',
-      usuario: {
-        nome: conta.nome,
-        cpf: conta.cpf,
-        email: conta.email,
-      },
-    });
-
-    navigate(destinoAposLogin);
   }
 
   return (
@@ -76,7 +99,7 @@ export default function Login() {
             <span>Vialá</span>
           </div>
           <p className="text-sm text-slate-500">
-            {destinoAposLogin === '/pagamento'
+            {confirmarReserva
               ? 'Faça login ou cadastre-se para finalizar sua reserva.'
               : modo === 'entrar'
                 ? 'Acesse sua conta para acompanhar suas viagens.'
@@ -106,9 +129,9 @@ export default function Login() {
           </button>
         </div>
 
-        <MessageBanner tipo="erro" mensagem={erro} onClose={() => setErro('')} />
+        <MessageBanner tipo="erro" mensagem={erro} />
 
-        <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-3.5">
+        <form onSubmit={handleSubmit} className="flex flex-col gap-3.5">
           {modo === 'cadastrar' && (
             <>
               <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 focus-within:border-sky-700 focus-within:bg-white transition-all">
@@ -121,6 +144,7 @@ export default function Login() {
                 <input
                   id="login-nome"
                   type="text"
+                  required
                   value={nome}
                   onChange={(e) => setNome(e.target.value)}
                   className="w-full bg-transparent outline-none text-sm font-semibold text-slate-900 mt-0.5"
@@ -137,6 +161,7 @@ export default function Login() {
                 <input
                   id="login-cpf"
                   type="text"
+                  required
                   value={cpf}
                   onChange={(e) => setCpf(e.target.value)}
                   className="w-full bg-transparent outline-none text-sm font-semibold text-slate-900 mt-0.5"
@@ -154,7 +179,8 @@ export default function Login() {
             </label>
             <input
               id="login-email"
-              type="text"
+              type="email"
+              required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="w-full bg-transparent outline-none text-sm font-semibold text-slate-900 mt-0.5"
@@ -171,6 +197,8 @@ export default function Login() {
             <input
               id="login-senha"
               type="password"
+              required
+              minLength={4}
               value={senha}
               onChange={(e) => setSenha(e.target.value)}
               className="w-full bg-transparent outline-none text-sm font-semibold text-slate-900 mt-0.5"
@@ -179,15 +207,20 @@ export default function Login() {
 
           <button
             type="submit"
-            className="w-full mt-2 bg-orange-600 hover:bg-orange-700 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-colors cursor-pointer"
+            disabled={enviando}
+            className="w-full mt-2 bg-orange-600 hover:bg-orange-700 disabled:bg-orange-400 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-colors cursor-pointer"
           >
-            {modo === 'entrar' ? 'Entrar' : 'Criar conta'}
+            {enviando
+              ? 'Processando...'
+              : modo === 'entrar'
+                ? 'Entrar'
+                : 'Criar conta'}
           </button>
         </form>
 
         <div className="text-center text-xs text-slate-500">
-          <Link to="/rotas" className="font-semibold text-sky-700 hover:text-sky-800">
-            Voltar para rotas
+          <Link to="/" className="font-semibold text-sky-700 hover:text-sky-800">
+            Voltar para passagens
           </Link>
         </div>
       </div>

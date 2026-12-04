@@ -8,10 +8,6 @@ export const CIDADES_SUDESTE = [
 
 export const MODALIDADES = ['Todos', 'Ônibus', 'Avião', 'Caronas', 'Multimodal'];
 
-export const POLTRONAS_OCUPADAS = [
-  '02', '05', '06', '09', '12', '15', '18', '21', '24', '27', '30', '33', '36',
-];
-
 export const INFO_CIDADES = {
   'São Paulo': {
     coords: [-23.5165, -46.6247],
@@ -93,7 +89,6 @@ function criarViagemOnibus({
   origem,
   destino,
   disponivel = true,
-  assentoPadrao = '14',
 }) {
   const infoO = INFO_CIDADES[origem] || {
     coords: [-23.5165, -46.6247],
@@ -123,7 +118,6 @@ function criarViagemOnibus({
     vagasCor: !disponivel ? 'text-slate-400' : vagas <= 3 ? 'text-red-600' : 'text-emerald-700',
     disponivel,
     possuiAssento: true,
-    assentoPadrao: disponivel ? assentoPadrao : '-',
     mapa: {
       multimodal: false,
       aereo: false,
@@ -199,7 +193,6 @@ function criarViagemCarona({
     vagasCor: vagas <= 2 ? 'text-red-600' : 'text-emerald-700',
     disponivel: true,
     possuiAssento: false,
-    assentoPadrao: '-',
     mapa: {
       multimodal: false,
       aereo: false,
@@ -241,7 +234,6 @@ function criarViagemAviao({
   vagas,
   origem,
   destino,
-  assentoPadrao = '10',
 }) {
   const infoO = INFO_CIDADES[origem];
   const infoD = INFO_CIDADES[destino];
@@ -265,7 +257,6 @@ function criarViagemAviao({
     vagasCor: vagas <= 3 ? 'text-red-600' : 'text-emerald-700',
     disponivel: true,
     possuiAssento: true,
-    assentoPadrao,
     mapa: {
       multimodal: false,
       aereo: true,
@@ -339,7 +330,6 @@ function criarViagemMultimodal({
     vagasCor: Math.min(vagas1, vagas2) <= 2 ? 'text-red-600' : 'text-emerald-700',
     disponivel: true,
     possuiAssento: true,
-    assentoPadrao: '14',
     mapa: {
       multimodal: true,
       aereo: false,
@@ -393,7 +383,6 @@ function criarViagemMultimodal({
   };
 }
 
-// Catálogo específico por par de cidades (bidirecional: funciona nos dois sentidos)
 const CONFIG_PARES = {
   'Rio de Janeiro|São Paulo': {
     onibus1: { empresa: 'Viação Cometa', classe: 'Ônibus leito', precoNum: 89.9, partida: '22:30', chegada: '04:45', duracao: '6h15', duracaoMin: 375, vagas: 12 },
@@ -469,10 +458,10 @@ const CONFIG_PARES = {
 };
 
 export function obterViagensPorRota(origemCompleta, destinoCompleto) {
-  const origem = limparCidade(origemCompleta) || 'São Paulo';
-  const destino = limparCidade(destinoCompleto) || 'Rio de Janeiro';
+  const origem = limparCidade(origemCompleta);
+  const destino = limparCidade(destinoCompleto);
 
-  if (origem.toLowerCase() === destino.toLowerCase()) {
+  if (!origem || !destino || origem.toLowerCase() === destino.toLowerCase()) {
     return [];
   }
 
@@ -505,7 +494,6 @@ export function obterViagensPorRota(origemCompleta, destinoCompleto) {
     return lista;
   }
 
-  // Fallback para qualquer cidade digitada livremente fora da lista padrão
   return [
     criarViagemOnibus({
       id: `${origem}-${destino}-bus`,
@@ -537,36 +525,3 @@ export function obterViagensPorRota(origemCompleta, destinoCompleto) {
     }),
   ];
 }
-
-export const RESERVAS_INICIAIS = [
-  {
-    id: 'reserva-1',
-    icon: 'directions_bus',
-    titulo: 'Ônibus leito · Viação Cometa',
-    assento: '14',
-    origem: 'São Paulo',
-    destino: 'Rio de Janeiro',
-    dataHora: '24 de set · 22:30',
-    preco: 'R$ 89,90',
-  },
-  {
-    id: 'reserva-2',
-    icon: 'flight',
-    titulo: 'Avião · Latam LA3312',
-    assento: '7C',
-    origem: 'Rio de Janeiro',
-    destino: 'Belo Horizonte',
-    dataHora: '30 de set · 09:40',
-    preco: 'R$ 249,90',
-  },
-  {
-    id: 'reserva-3',
-    icon: 'person',
-    titulo: 'Carona · Marcos S.',
-    assento: '-',
-    origem: 'São Carlos',
-    destino: 'São Paulo',
-    dataHora: '2 de set · 18:20',
-    preco: 'R$ 35,00',
-  },
-];

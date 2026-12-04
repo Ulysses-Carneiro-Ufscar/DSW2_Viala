@@ -1,12 +1,13 @@
 import { useContext, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router';
+import { useNavigate } from 'react-router';
 import {
   VialaContext,
   VialaDispatchContext,
   formatDisplayDate,
   formatPassengersSummary,
+  nomeCidadeCurto,
 } from '../context/VialaContext';
-import { CIDADES_SUDESTE } from '../data/mockData';
+import { MessageBanner } from '../components/MessageBanner';
 
 function normalizarTexto(texto) {
   return (texto || '')
@@ -17,11 +18,14 @@ function normalizarTexto(texto) {
 }
 
 export default function Passagens() {
-  const { busca } = useContext(VialaContext);
+  const { busca, cidades } = useContext(VialaContext);
   const dispatch = useContext(VialaDispatchContext);
+  const navigate = useNavigate();
 
+  const [form, setForm] = useState(busca);
   const [menuAberto, setMenuAberto] = useState(null);
   const [filtroCidade, setFiltroCidade] = useState('');
+  const [erro, setErro] = useState('');
   const dateInputRef = useRef(null);
 
   function abrirCalendario() {
@@ -44,15 +48,56 @@ export default function Passagens() {
 
   function cidadesFiltradas() {
     const q = normalizarTexto(filtroCidade);
-    return CIDADES_SUDESTE.filter((cidade) => !q || normalizarTexto(cidade).includes(q));
+    return cidades.filter((cidade) => !q || normalizarTexto(cidade).includes(q));
   }
 
   function atualizarCampo(dados) {
-    dispatch({ type: 'atualizarBusca', dados });
+    setErro('');
+    setForm((prev) => ({ ...prev, ...dados }));
+  }
+
+  function inverterCidades() {
+    setErro('');
+    setForm((prev) => ({
+      ...prev,
+      origin: prev.destination,
+      destination: prev.origin,
+    }));
+  }
+
+  function handleBuscarPassagens() {
+    setMenuAberto(null);
+
+    if (form.origin.trim().length === 0) {
+      setErro('Informe a cidade de origem.');
+      return;
+    }
+
+    if (form.destination.trim().length === 0) {
+      setErro('Informe a cidade de destino.');
+      return;
+    }
+
+    if (
+      nomeCidadeCurto(form.origin).toLowerCase() ===
+      nomeCidadeCurto(form.destination).toLowerCase()
+    ) {
+      setErro('Selecione cidades diferentes para origem e destino.');
+      return;
+    }
+
+    if (!form.dateISO) {
+      setErro('Selecione a data da viagem.');
+      return;
+    }
+
+    setErro('');
+    dispatch({ type: 'atualizarBusca', dados: form });
+    navigate('/rotas');
   }
 
   function alterarContador(chave, delta, minimo) {
-    const novoValor = busca[chave] + delta;
+    const novoValor = form[chave] + delta;
     if (novoValor >= minimo && novoValor <= 9) {
       atualizarCampo({ [chave]: novoValor });
     }
@@ -115,7 +160,7 @@ export default function Passagens() {
                     type="text"
                     id="input-origin"
                     name="origem"
-                    value={busca.origin}
+                    value={form.origin}
                     onClick={(e) => e.stopPropagation()}
                     onFocus={() => {
                       setFiltroCidade('');
@@ -182,7 +227,7 @@ export default function Passagens() {
               onClick={(e) => {
                 e.stopPropagation();
                 setMenuAberto(null);
-                dispatch({ type: 'inverterCidades' });
+                inverterCidades();
               }}
               className="self-center w-8 h-8 rounded-full bg-white border border-slate-200 flex items-center justify-center text-sky-700 shadow-sm hover:bg-sky-50 transition-all z-20 cursor-pointer md:flex-none"
               title="Inverter cidades"
@@ -211,7 +256,7 @@ export default function Passagens() {
                     type="text"
                     id="input-destination"
                     name="destino"
-                    value={busca.destination}
+                    value={form.destination}
                     onClick={(e) => e.stopPropagation()}
                     onFocus={() => {
                       setFiltroCidade('');
@@ -293,7 +338,7 @@ export default function Passagens() {
                   <div className="flex flex-col">
                     <span className="text-[11px] font-bold text-slate-400">DIA</span>
                     <span className="text-sm font-semibold text-slate-900">
-                      {formatDisplayDate(busca.dateISO)}
+                      {formatDisplayDate(form.dateISO)}
                     </span>
                   </div>
                 </div>
@@ -303,7 +348,7 @@ export default function Passagens() {
                   ref={dateInputRef}
                   type="date"
                   name="data"
-                  value={busca.dateISO}
+                  value={form.dateISO}
                   onClick={(e) => {
                     e.stopPropagation();
                     abrirCalendario();
@@ -328,7 +373,7 @@ export default function Passagens() {
                   <div className="flex flex-col">
                     <span className="text-[11px] font-bold text-slate-400">PASSAGEIROS</span>
                     <span className="text-sm font-semibold text-slate-900">
-                      {formatPassengersSummary(busca)}
+                      {formatPassengersSummary(form)}
                     </span>
                   </div>
                 </div>
@@ -367,7 +412,7 @@ export default function Passagens() {
                             -
                           </button>
                           <span className="text-sm font-bold w-6 text-center text-slate-800">
-                            {busca[item.key]}
+                            {form[item.key]}
                           </span>
                           <button
                             type="button"
@@ -393,22 +438,16 @@ export default function Passagens() {
             </div>
           </div>
 
-          <button
-            className="flex items-center justify-center gap-1.5 text-xs font-semibold text-sky-700 bg-sky-50 hover:bg-sky-100 py-2 px-3 rounded-lg transition-colors cursor-pointer"
-            type="button"
-          >
-            <span className="material-icons text-base">location_on</span>
-            Preencher com minha localização atual
-          </button>
+          <MessageBanner tipo="erro" mensagem={erro} />
 
-          <Link
-            to="/rotas"
-            onClick={() => setMenuAberto(null)}
+          <button
+            type="button"
+            onClick={handleBuscarPassagens}
             className="w-full mt-2 bg-orange-600 hover:bg-orange-700 text-white font-bold py-3.5 px-6 rounded-full flex items-center justify-center gap-2 shadow-lg shadow-orange-600/25 transition-all text-base cursor-pointer md:max-w-sm md:mx-auto"
           >
             <span className="material-icons">search</span>
             Buscar passagens
-          </Link>
+          </button>
         </section>
       </div>
     </main>

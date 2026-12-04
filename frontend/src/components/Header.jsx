@@ -1,9 +1,10 @@
 import { useContext, useState } from 'react';
-import { Link, useLocation } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { VialaContext, VialaDispatchContext } from '../context/VialaContext';
 
 export function Header() {
   const location = useLocation();
+  const navigate = useNavigate();
   const { usuario } = useContext(VialaContext);
   const dispatch = useContext(VialaDispatchContext);
   const [menuAberto, setMenuAberto] = useState(false);
@@ -19,6 +20,9 @@ export function Header() {
   function handleSair() {
     dispatch({ type: 'fazerLogout' });
     setMenuAberto(false);
+    if (location.pathname === '/minhas-viagens') {
+      navigate('/');
+    }
   }
 
   return (
@@ -36,22 +40,12 @@ export function Header() {
 
         <div className="relative flex items-center gap-2 md:gap-3">
           {usuario ? (
-            <div className="flex items-center gap-2">
-              <span className="hidden sm:inline text-xs font-semibold text-slate-600">
-                Olá, <strong className="text-slate-900">{usuario.nome}</strong>
-              </span>
-              <button
-                type="button"
-                onClick={handleSair}
-                className="text-sm font-semibold text-slate-700 px-3 py-1.5 rounded-md hover:bg-slate-100 transition-colors cursor-pointer"
-              >
-                Sair
-              </button>
-            </div>
+            <strong className="text-xs font-semibold text-slate-900 max-w-[140px] truncate sm:max-w-none">
+              {usuario.nome}
+            </strong>
           ) : (
             <Link
               to="/login"
-              onClick={() => setMenuAberto(false)}
               className="text-sm font-semibold text-slate-700 px-3 py-1.5 rounded-md hover:bg-slate-100 transition-colors"
             >
               Entrar
@@ -61,53 +55,21 @@ export function Header() {
           <button
             className="flex items-center justify-center p-1.5 text-slate-700 hover:text-slate-900 cursor-pointer"
             type="button"
-            onClick={() => setMenuAberto(!menuAberto)}
+            onClick={() => usuario && setMenuAberto(!menuAberto)}
             aria-label="Menu principal"
           >
-            <span className="material-icons">{menuAberto ? 'close' : 'menu'}</span>
+            <span className="material-icons">menu</span>
           </button>
 
-          {menuAberto && (
-            <div className="absolute right-0 top-full mt-2 w-52 bg-white border border-slate-200 rounded-xl shadow-xl p-2 flex flex-col gap-1 z-50">
-              <Link
-                to="/"
-                onClick={() => setMenuAberto(false)}
-                className="px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-sky-50 hover:text-sky-700"
+          {usuario && menuAberto && (
+            <div className="absolute right-0 top-full mt-2 w-36 bg-white border border-slate-200 rounded-xl shadow-lg p-1.5 z-50">
+              <button
+                type="button"
+                onClick={handleSair}
+                className="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold text-red-600 hover:bg-red-50 cursor-pointer"
               >
-                Buscar passagens
-              </Link>
-              <Link
-                to="/rotas"
-                onClick={() => setMenuAberto(false)}
-                className="px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-sky-50 hover:text-sky-700"
-              >
-                Rotas e mapa
-              </Link>
-              <Link
-                to="/minhas-viagens"
-                onClick={() => setMenuAberto(false)}
-                className="px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-sky-50 hover:text-sky-700"
-              >
-                Minhas viagens
-              </Link>
-              <div className="border-t border-slate-100 my-1"></div>
-              {usuario ? (
-                <button
-                  type="button"
-                  onClick={handleSair}
-                  className="text-left px-3 py-2 rounded-lg text-sm font-semibold text-red-600 hover:bg-red-50 cursor-pointer"
-                >
-                  Sair ({usuario.nome})
-                </button>
-              ) : (
-                <Link
-                  to="/login"
-                  onClick={() => setMenuAberto(false)}
-                  className="px-3 py-2 rounded-lg text-sm font-semibold text-sky-700 hover:bg-sky-50"
-                >
-                  Entrar na conta
-                </Link>
-              )}
+                Sair
+              </button>
             </div>
           )}
         </div>
@@ -120,13 +82,15 @@ export function Header() {
         <Link to="/rotas" onClick={() => setMenuAberto(false)} className={getTabClass('/rotas')}>
           Rotas
         </Link>
-        <Link
-          to="/minhas-viagens"
-          onClick={() => setMenuAberto(false)}
-          className={getTabClass('/minhas-viagens')}
-        >
-          Minhas viagens
-        </Link>
+        {usuario && (
+          <Link
+            to="/minhas-viagens"
+            onClick={() => setMenuAberto(false)}
+            className={getTabClass('/minhas-viagens')}
+          >
+            Minhas viagens
+          </Link>
+        )}
       </nav>
     </header>
   );

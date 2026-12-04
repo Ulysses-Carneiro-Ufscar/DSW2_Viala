@@ -1,19 +1,35 @@
 import { useContext, useState } from 'react';
-import { Link, useLocation } from 'react-router';
+import { Navigate, useLocation } from 'react-router';
 import { VialaContext, VialaDispatchContext } from '../context/VialaContext';
 import { TicketCard } from '../components/TicketCard';
 import { MessageBanner } from '../components/MessageBanner';
+import { ApiError, cancelarReserva } from '../services/api';
 
 export default function MinhasViagens() {
-  const { reservas } = useContext(VialaContext);
+  const { usuario, reservas, carregandoReservas } = useContext(VialaContext);
   const dispatch = useContext(VialaDispatchContext);
   const location = useLocation();
 
   const [mensagem, setMensagem] = useState(location.state?.mensagemSucesso || '');
+  const [erro, setErro] = useState('');
 
-  function handleCancelar(id) {
-    dispatch({ type: 'cancelarReserva', id });
-    setMensagem('Reserva cancelada.');
+  if (!usuario) {
+    return <Navigate to="/login" state={{ from: '/minhas-viagens' }} replace />;
+  }
+
+  async function handleCancelar(id) {
+    setErro('');
+    try {
+      await cancelarReserva(id);
+      dispatch({ type: 'cancelarReserva', id });
+      setMensagem('Reserva cancelada.');
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setErro(err.message);
+      } else {
+        console.log('Error: ' + err);
+      }
+    }
   }
 
   return (
@@ -24,21 +40,13 @@ export default function MinhasViagens() {
           <p className="text-sm text-slate-500">Suas passagens compradas e reservas.</p>
         </header>
 
-        <MessageBanner tipo="sucesso" mensagem={mensagem} onClose={() => setMensagem('')} />
+        <MessageBanner tipo="sucesso" mensagem={mensagem} />
+        <MessageBanner tipo="erro" mensagem={erro} />
 
-        {reservas.length === 0 ? (
-          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-8 text-center flex flex-col items-center gap-3">
-            <span className="material-icons text-4xl text-slate-400">confirmation_number</span>
-            <p className="text-sm font-semibold text-slate-600">
-              Você ainda não tem viagens reservadas.
-            </p>
-            <Link
-              to="/"
-              className="bg-orange-600 hover:bg-orange-700 text-white text-sm font-bold py-2.5 px-5 rounded-xl transition-colors"
-            >
-              Buscar passagens
-            </Link>
-          </div>
+        {carregandoReservas ? (
+          <p className="text-sm text-slate-500">Carregando...</p>
+        ) : reservas.length === 0 ? (
+          <MessageBanner tipo="info" mensagem="Nenhuma viagem reservada." />
         ) : (
           <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-3">
             {reservas.map((reserva) => (
