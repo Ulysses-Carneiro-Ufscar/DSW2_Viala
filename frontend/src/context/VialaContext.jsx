@@ -8,11 +8,12 @@ const MODALIDADES_PADRAO = ['Todos', 'Ônibus', 'Avião', 'Caronas', 'Multimodal
 const STORAGE_KEYS = {
   usuario: 'viala:usuario',
   busca: 'viala:busca',
+  sessao: 'viala:sessao', // { token, localizacao } devolvidos pelo back-end no login
 };
 
 function lerStorage(chave, fallback) {
   try {
-    const raw = window.localStorage.getItem(chave);
+    const raw = window.sessionStorage.getItem(chave);
     return raw ? JSON.parse(raw) : fallback;
   } catch {
     return fallback;
@@ -22,12 +23,12 @@ function lerStorage(chave, fallback) {
 function salvarStorage(chave, valor) {
   try {
     if (valor === null || valor === undefined) {
-      window.localStorage.removeItem(chave);
+      window.sessionStorage.removeItem(chave);
     } else {
-      window.localStorage.setItem(chave, JSON.stringify(valor));
+      window.sessionStorage.setItem(chave, JSON.stringify(valor));
     }
   } catch {
-    // Ignora falhas de quota/privacidade no localStorage
+    // Ignora falhas de quota/privacidade no sessionStorage
   }
 }
 
@@ -124,6 +125,9 @@ function criarEstadoInicial() {
       ? usuarioSalvo
       : null;
 
+  const sessaoSalva = lerStorage(STORAGE_KEYS.sessao, null);
+  const sessao = usuario && sessaoSalva?.token ? sessaoSalva : null;
+
   return {
     busca,
     cidades: [],
@@ -132,6 +136,7 @@ function criarEstadoInicial() {
     viagemSelecionada: null,
     carregandoViagens: true,
     usuario,
+    sessao,
     reservas: [],
     carregandoReservas: true,
   };
@@ -186,12 +191,14 @@ function vialaReducer(state, action) {
       return {
         ...state,
         usuario: action.usuario,
+        sessao: action.sessao || null,
       };
     }
     case 'fazerLogout': {
       return {
         ...state,
         usuario: null,
+        sessao: null,
       };
     }
     case 'iniciarCarregamentoReservas': {
@@ -242,6 +249,10 @@ export function VialaProvider({ children }) {
   useEffect(() => {
     salvarStorage(STORAGE_KEYS.usuario, state.usuario);
   }, [state.usuario]);
+
+  useEffect(() => {
+    salvarStorage(STORAGE_KEYS.sessao, state.sessao);
+  }, [state.sessao]);
 
   useEffect(() => {
     let ativo = true;
