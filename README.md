@@ -40,9 +40,9 @@ Aplicação web full-stack para busca, visualização em mapa e reserva de passa
 - **Rotas (`/rotas`):**
   - **Lista de passagens:** filtro por modalidade (`Todos`, `Ônibus`, `Avião`, `Caronas`, `Multimodal`) com dados vindos da API REST.
   - **Ver rotas no mapa:** mapa interativo com **Leaflet + OpenStreetMap** e traçado rodoviário real via API **OSRM**, visualização do mapa de poltronas e confirmação da viagem.
-- **Login / Cadastro (`/login`):** autenticação e criação de conta integradas ao back-end.
+- **Login / Cadastro (`/login`):** autenticação e criação de conta integradas ao back-end. No envio, o front-end obtém a latitude e a longitude pela **API de Geolocalização do navegador** (`navigator.geolocation`) e as envia junto com as credenciais. O back-end gera um **token** (UUID) associado ao usuário e a essa localização e o devolve na resposta. Se o usuário negar a permissão de localização, o login continua e o token é gerado com a localização marcada como indisponível.
 - **Minhas viagens (`/minhas-viagens`):** disponível apenas para usuários autenticados; lista e permite cancelar reservas salvas no back-end.
-- **Persistência no navegador (`localStorage`):** mantém sessão do usuário logado e última busca realizada.
+- **Persistência no navegador (`sessionStorage`):** guarda o usuário logado, o token de sessão com a localização (`viala:sessao`) e a última busca realizada. Os dados duram enquanto a aba estiver aberta e são apagados ao fechá-la.
 
 ---
 
@@ -70,7 +70,7 @@ DSW2_Viala/
 │       ├── App.jsx                       # Definição de rotas
 │       ├── main.jsx                      # Ponto de entrada + VialaProvider
 │       ├── index.css                     # Diretiva do Tailwind CSS v4
-│       ├── context/VialaContext.jsx      # Estado global (Context + useReducer + localStorage)
+│       ├── context/VialaContext.jsx      # Estado global (Context + useReducer + sessionStorage)
 │       ├── services/api.js               # Cliente fetch para comunicação com o back-end
 │       ├── components/                   # Header, MessageBanner, MultimodalMap, SeatModal, TicketCard, TripCard
 │       └── pages/                        # Layout, Passagens, Rotas, Login, MinhasViagens
@@ -108,8 +108,8 @@ Acesse no navegador o endereço exibido pelo Vite (por padrão `http://localhost
 - `GET /health` — verificação de status do servidor
 - `GET /trips/cities` — lista de cidades e modalidades
 - `GET /trips?origin=...&destination=...` — busca de opções de viagem
-- `POST /users` — cadastro de usuário
-- `POST /users/login` — autenticação de usuário
+- `POST /users` — cadastro de usuário (também devolve `token` e `localizacao`)
+- `POST /users/login` — autenticação de usuário; recebe `{ email, senha, localizacao: { latitude, longitude } }` e devolve os dados do usuário com `token` e `localizacao`
 - `GET /users?email=...` — consulta de usuário por e-mail
 - `GET /reservations?userId=...` — listagem de reservas do usuário
 - `POST /reservations` — criação de reserva

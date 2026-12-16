@@ -10,6 +10,23 @@ import {
 import { MessageBanner } from '../components/MessageBanner';
 import { ApiError, autenticarUsuario, cadastrarUsuario, criarReserva } from '../services/api';
 
+// Obtém a localização do navegador (API de Geolocalização).
+// Se o usuário negar a permissão, o navegador não suportar ou demorar demais,
+// resolve com null e o login continua normalmente.
+function obterLocalizacao() {
+  return new Promise((resolve) => {
+    if (!('geolocation' in navigator)) {
+      resolve(null);
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => resolve({ latitude: pos.coords.latitude, longitude: pos.coords.longitude }),
+      () => resolve(null),
+      { timeout: 8000, maximumAge: 60000 }
+    );
+  });
+}
+
 export default function Login() {
   const { busca, viagemSelecionada } = useContext(VialaContext);
   const dispatch = useContext(VialaDispatchContext);
@@ -39,19 +56,26 @@ export default function Login() {
 
     try {
       const emailLimpo = email.trim().toLowerCase();
+      const localizacao = await obterLocalizacao();
 
-      const usuarioLogado =
+      const resposta =
         modo === 'cadastrar'
           ? await cadastrarUsuario({
               nome: nome.trim(),
               cpf: cpf.trim(),
               email: emailLimpo,
               senha,
+              localizacao,
             })
           : await autenticarUsuario({
               email: emailLimpo,
               senha,
+              localizacao,
             });
+
+      // Separa o token (com a localização) dos dados do usuário
+      const { token, localizacao: localizacaoToken, ...usuarioLogado } = resposta;
+      const sessao = { token, localizacao: localizacaoToken };
 
       if (confirmarReserva && viagemSelecionada) {
         const pagantes = Math.max(1, busca.adults + busca.children);
@@ -70,14 +94,14 @@ export default function Login() {
           preco: formatPriceBRL(total),
         });
 
-        dispatch({ type: 'fazerLogin', usuario: usuarioLogado });
+        dispatch({ type: 'fazerLogin', usuario: usuarioLogado, sessao });
         navigate('/minhas-viagens', {
           state: { mensagemSucesso: 'Passagem confirmada com sucesso! Confira seu bilhete abaixo.' },
         });
         return;
       }
 
-      dispatch({ type: 'fazerLogin', usuario: usuarioLogado });
+      dispatch({ type: 'fazerLogin', usuario: usuarioLogado, sessao });
       navigate(destinoAposLogin);
     } catch (err) {
       if (err instanceof ApiError) {

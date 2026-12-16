@@ -4,6 +4,7 @@ import {
   createUser,
   retrieveUserByEmail,
 } from '../persistence/userPersistence.js';
+import { createToken } from '../persistence/tokenPersistence.js';
 import { handleRouterError } from '../utils/utils.js';
 
 const router = express.Router();
@@ -22,21 +23,32 @@ router.get('/', async (req, res) => {
   }
 });
 
-// Cadastra novo usuário
+// Cadastra novo usuário (já devolve um token com a localização, como no login)
 router.post('/', async (req, res) => {
   try {
     const novoUsuario = await createUser(req.body);
-    return res.status(201).json(novoUsuario);
+    const sessao = createToken(novoUsuario.id, req.body.localizacao);
+    return res.status(201).json({
+      ...novoUsuario,
+      token: sessao.token,
+      localizacao: sessao.localizacao,
+    });
   } catch (err) {
     return handleRouterError(res, err, 'Erro ao cadastrar usuário.');
   }
 });
 
-// Autentica usuário por e-mail e senha
+// Autentica usuário por e-mail e senha e devolve um token com a localização
+// enviada pelo navegador (body: { email, senha, localizacao: { latitude, longitude } })
 router.post('/login', async (req, res) => {
   try {
     const usuario = await authenticateUser(req.body);
-    return res.json(usuario);
+    const sessao = createToken(usuario.id, req.body.localizacao);
+    return res.json({
+      ...usuario,
+      token: sessao.token,
+      localizacao: sessao.localizacao,
+    });
   } catch (err) {
     return handleRouterError(res, err, 'Erro ao realizar login.');
   }

@@ -27,7 +27,8 @@ Content-Type: application/json
 
 {
   "email": "ulysses@viala.com",
-  "senha": "123456"
+  "senha": "123456",
+  "localizacao": { "latitude": -21.9837, "longitude": -47.8813 }
 }
 
 ### Listar reservas de um usuário (substituir <USER_ID>)
